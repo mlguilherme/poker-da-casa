@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1D3A">
+<title>Poker da Casa — Texas Hold'em</title>
+<meta name="description" content="Texas Hold'em No Limit contra bots, com fichas virtuais. Sem dinheiro real, só diversão.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230E5B3E'/%3E%3Ctext x='50' y='72' font-size='62' text-anchor='middle' fill='%23FFC94D'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --navy:#0B1D3A; --navy2:#10294D; --felt:#0E5B3E; --felt-dark:#083D29;
+  --gold:#FFC94D; --cream:#FFF6E0; --ink:#14213D; --red:#D62839;
+  --blue:#1E6EC8; --green:#1E9E5A; --muted:#9FB0CC; --panel:#22365C;
+  --panel-border:#3D5A8C; --plate:rgba(20,33,61,.92);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0; color:var(--cream); overflow:hidden;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:linear-gradient(180deg,var(--navy) 0%,var(--navy2) 45%,var(--felt-dark) 100%);
+}
+button{font:inherit; cursor:pointer; border:0; color:inherit; background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
+#app{height:100dvh}
+.screen{display:none; height:100dvh; flex-direction:column}
+.screen.active{display:flex}
+
+/* ---------- botões ---------- */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:48px; padding:10px 16px; border-radius:14px; font-weight:700;
+  font-size:15px; color:#fff; background:var(--panel); border:1px solid var(--panel-border);
+  transition:transform .08s ease, filter .12s ease; user-select:none; touch-action:manipulation;
+}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--gold); color:var(--ink); border-color:transparent}
+.btn.fold{background:var(--red); border-color:transparent}
+.btn.call{background:var(--blue); border-color:transparent}
+.btn.raise{background:var(--green); border-color:transparent}
+.btn:disabled{background:#3A4763; color:var(--muted); border-color:transparent; cursor:default; transform:none}
+.btn.small{min-height:40px; padding:7px 12px; font-size:14px; border-radius:12px}
+.icon-btn{
+  width:46px; height:44px; flex:none; border-radius:13px; font-size:19px; font-weight:800;
+  background:var(--panel); border:1px solid var(--panel-border); color:var(--cream);
+  display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation;
+}
+.icon-btn:active{transform:scale(.96)}
+
+/* ---------- menu ---------- */
+#menuScreen{overflow-y:auto; align-items:center; padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+.menu-inner{width:min(480px,100%); display:flex; flex-direction:column; align-items:center}
+.menu-title{margin:14px 0 4px; font-size:clamp(30px,8.5vw,42px); font-weight:900; letter-spacing:.2px; text-align:center}
+.menu-sub{margin:0 0 16px; color:var(--muted); font-size:14.5px; text-align:center}
+.deco-cards{display:flex; gap:18px; justify-content:center}
+.deco-cards .card{width:clamp(72px,21vw,88px)}
+.deco-cards .card:first-child{transform:rotate(-4deg)}
+.deco-cards .card:last-child{transform:rotate(4deg)}
+.deco-chips{display:flex; gap:26px; align-items:flex-end; margin:14px 0 20px}
+.chip-coin{
+  width:46px; height:46px; border-radius:50%; position:relative; flex:none;
+  border:5px dashed rgba(255,255,255,.92);
+  box-shadow:0 4px 10px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.18);
+}
+.chip-coin::after{content:""; position:absolute; inset:9px; border-radius:50%; border:2px solid rgba(255,255,255,.85)}
+.chip-coin.big{width:54px; height:54px; margin-bottom:-4px}
+.chip-red{background:var(--red)} .chip-gold{background:#F0B000} .chip-blue{background:var(--blue)}
+.selector{width:100%; margin-bottom:14px}
+.selector label{display:block; font-weight:800; font-size:14.5px; margin:0 2px 7px}
+.selector .options{display:flex; gap:8px}
+.selector .options button{
+  flex:1; min-height:46px; border-radius:12px; font-weight:800; font-size:14.5px;
+  background:var(--panel); border:1px solid var(--panel-border); color:var(--cream);
+  touch-action:manipulation; padding:6px 2px;
+}
+.selector .options button.sel{background:var(--gold); color:var(--ink); border-color:transparent}
+.menu-play{width:100%; min-height:60px; font-size:19px; margin-top:4px}
+.menu-row{display:flex; gap:12px; width:100%; margin-top:14px}
+.menu-row .btn{flex:1; min-height:52px}
+.menu-foot{margin-top:20px; color:var(--muted); font-size:12.5px}
+
+/* ---------- jogo: estrutura ---------- */
+#gameScreen{padding-bottom:env(safe-area-inset-bottom)}
+.topbar{
+  display:flex; align-items:center; gap:10px; padding:8px 12px 4px; flex:none;
+}
+.topbar .titles{flex:1; text-align:center; min-width:0}
+.topbar .titles .t{font-weight:900; font-size:17px; line-height:1.15}
+.topbar .titles .s{color:var(--muted); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.stage-wrap{flex:1; position:relative; min-height:0; margin:2px 6px 0}
+.table{
+  position:absolute; top:0; bottom:0; left:50%; transform:translateX(-50%);
+  width:min(780px,100%); border-radius:50%;
+  background:linear-gradient(180deg,#8A5A33 0%,#6B4A2B 55%,#4A2F1B 100%);
+  box-shadow:0 14px 34px rgba(0,0,0,.5), inset 0 2px 3px rgba(255,220,170,.35);
+}
+.felt{
+  position:absolute; inset:11px; border-radius:50%;
+  background:radial-gradient(ellipse at 50% 42%, #17875C 0%, var(--felt) 55%, var(--felt-dark) 100%);
+  border:1.6px solid rgba(255,201,77,.6);
+  box-shadow:inset 0 0 42px rgba(0,0,0,.45);
+}
+.felt .watermark{
+  position:absolute; left:50%; top:56%; transform:translate(-50%,-50%);
+  font-size:96px; color:rgba(255,255,255,.08); line-height:1; pointer-events:none;
+}
+
+/* centro: pote + street + comunitárias + evento */
+.board-zone{
+  position:absolute; left:50%; top:62%; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center; z-index:3; width:max-content; max-width:96%;
+}
+.board-zone.low{top:68%}
+.pot-pill{
+  background:var(--plate); border:1px solid var(--gold); color:var(--gold);
+  font-weight:900; font-size:14px; padding:4px 16px; border-radius:999px; white-space:nowrap;
+  box-shadow:0 3px 8px rgba(0,0,0,.4);
+}
+.street-label{margin-top:4px; font-size:12.5px; font-weight:800; color:#CFE8D8; text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.board-cards{display:flex; gap:7px; margin-top:6px}
+.event-line{
+  margin-top:7px; font-size:12px; color:#CFE8D8; text-align:center; max-width:92vw;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 3px rgba(0,0,0,.65); min-height:15px;
+}
+
+/* ---------- cartas (geometria CardArt v1.4) ---------- */
+.card{
+  position:relative; flex:none; aspect-ratio:1/1.4; container-type:inline-size;
+  background:#FFFCF4; border:1px solid #C9BFA8; border-radius:11% / 8%;
+  box-shadow:2px 3px 7px rgba(0,0,0,.4); color:var(--ink); overflow:hidden;
+}
+.card.red{color:var(--red)}
+.card .idx{
+  position:absolute; left:7%; top:2.5%; z-index:2; display:flex; flex-direction:column;
+  align-items:flex-start; line-height:.92; font-weight:900; pointer-events:none;
+}
+.card .idx .r{font-size:26cqw; letter-spacing:-.04em}
+.card.ten .idx .r{font-size:19.5cqw}
+.card .idx .s{font-size:20.3cqw; margin-left:1.2cqw; font-weight:700}
+.card .idx.br{left:auto; top:auto; right:7%; bottom:2.5%; transform:rotate(180deg)}
+.card .pip{
+  position:absolute; z-index:1; transform:translate(-50%,-52%); line-height:1;
+  font-size:21.7cqw; pointer-events:none;
+}
+.card.rank2 .pip{font-size:22.4cqw}
+.card.rank9 .pip{font-size:19.6cqw}
+.card.rank10 .pip{font-size:17.5cqw}
+.card .pip.flip{transform:translate(-50%,-48%) rotate(180deg)}
+.card .ace-ring{
+  position:absolute; left:50%; top:50%; width:46cqw; height:46cqw; z-index:1;
+  transform:translate(-50%,-50%); border:1.6px solid var(--gold); border-radius:50%;
+}
+.card .ace-suit{
+  position:absolute; left:50%; top:50%; z-index:1; transform:translate(-50%,-54%);
+  font-size:56cqw; line-height:1;
+}
+.card .face-frame{
+  position:absolute; left:27%; top:14%; width:46%; height:72%; z-index:1;
+  border:1.6px solid var(--gold); border-radius:9cqw; background:#E8EDF7;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:.95;
+}
+.card.red .face-frame{background:#FBE9E4}
+.card .face-frame .crown{color:#B8860B; font-size:19cqw}
+.card .face-frame .letter{font-size:42cqw; font-weight:900}
+.card .face-frame .fsuit{font-size:27cqw}
+.card.win{border-color:var(--gold); box-shadow:0 0 0 3px rgba(255,201,77,.85), 0 0 18px 5px rgba(255,201,77,.55)}
+.card.dim{filter:brightness(.52) saturate(.55)}
+.card.back{background:#FFFCF4}
+.card .back-inner{
+  position:absolute; inset:6.5%; border-radius:8cqw; overflow:hidden;
+  background:
+    repeating-linear-gradient(45deg, rgba(90,125,184,.28) 0 1.4px, transparent 1.4px 9px),
+    repeating-linear-gradient(-45deg, rgba(90,125,184,.28) 0 1.4px, transparent 1.4px 9px),
+    linear-gradient(135deg,#1B3A6B 0%,var(--navy) 55%,#081426 100%);
+}
+.card .back-ring{
+  position:absolute; left:50%; top:50%; width:54cqw; height:54cqw; transform:translate(-50%,-50%);
+  border:1.6px solid var(--gold); border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--gold); font-size:34cqw; line-height:1;
+}
+.card-slot{
+  flex:none; aspect-ratio:1/1.4; border-radius:10px;
+  background:rgba(0,0,0,.17); border:1.4px solid rgba(255,255,255,.28);
+}
+.board-cards .card,.board-cards .card-slot{width:clamp(36px,11.2vw,60px)}
+@keyframes flipIn{from{transform:rotateY(88deg)} to{transform:rotateY(0)}}
+.card.flip-in{animation:flipIn .34s ease both; transform-origin:center}
+@keyframes dealIn{from{transform:translateY(42px) rotate(var(--rot,0deg)); opacity:.4} to{transform:translateY(0) rotate(var(--rot,0deg)); opacity:1}}
+.hero-cards .card.deal-in{animation:dealIn .42s ease both}
+
+/* ---------- adversários na borda (sem caixas) ---------- */
+.seat{
+  position:absolute; z-index:4; width:106px; transform:translate(-50%,-40px);
+  display:flex; flex-direction:column; align-items:center; pointer-events:none;
+}
+.seat .mini-cards{position:relative; height:36px; width:64px; z-index:0}
+.seat .mini-cards .card{position:absolute; bottom:0; width:31px}
+.seat .mini-cards .card:first-child{left:2px; transform:rotate(-9deg); transform-origin:bottom center}
+.seat .mini-cards .card:last-child{right:2px; transform:rotate(9deg); transform-origin:bottom center}
+.seat .avatar{
+  position:relative; z-index:1; width:46px; height:46px; margin-top:-19px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:900; font-size:21px; color:#fff;
+  border:2px solid rgba(255,255,255,.9);
+  box-shadow:0 5px 9px rgba(0,0,0,.45);
+}
+.seat .dealer-chip,.hero-dealer{
+  position:absolute; z-index:3; width:21px; height:21px; border-radius:50%;
+  background:#F2F2F2; color:var(--ink); font-size:11.5px; font-weight:900;
+  display:flex; align-items:center; justify-content:center;
+  border:2px dashed #8a93a5; box-shadow:0 2px 5px rgba(0,0,0,.45);
+}
+.seat .dealer-chip{top:26px; right:12px}
+.seat .plate{
+  position:relative; z-index:2; margin-top:-5px; width:100%; text-align:center;
+  background:var(--plate); border:1px solid var(--panel-border); border-radius:17px;
+  padding:4px 6px 5px; box-shadow:0 4px 9px rgba(0,0,0,.4);
+}
+.seat .plate .l1{font-size:12px; font-weight:800; color:var(--cream); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.seat .plate .l2{font-size:10.5px; font-weight:800; color:#CFE8D8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-height:13px}
+.seat .plate .l2.allin{color:#FF8A94}
+.seat .plate .l2.gold{color:var(--gold)}
+.seat .plate .l2.muted{color:var(--muted)}
+.seat.out .plate,.seat.folded .plate{background:rgba(26,39,64,.82)}
+.seat.out .plate .l1,.seat.folded .plate .l1{color:var(--muted)}
+@keyframes turnPulse{
+  0%,100%{box-shadow:0 0 0 2px rgba(255,201,77,.95), 0 0 10px 3px rgba(255,201,77,.45)}
+  50%{box-shadow:0 0 0 3px rgba(255,201,77,1), 0 0 20px 8px rgba(255,201,77,.75)}
+}
+.seat.turn .avatar{border-color:var(--gold); animation:turnPulse 1s ease-in-out infinite}
+.seat.turn .plate{border-color:var(--gold)}
+.bet-chip{
+  position:absolute; z-index:5; display:flex; align-items:center; gap:5px;
+  background:var(--plate); border:1px solid var(--panel-border); border-radius:999px;
+  padding:3px 11px 3px 4px; color:var(--gold); font-weight:900; font-size:12.5px; white-space:nowrap;
+  box-shadow:0 3px 8px rgba(0,0,0,.45); pointer-events:none;
+}
+.bet-chip .dot{
+  width:17px; height:17px; border-radius:50%; background:var(--red); flex:none;
+  border:3px dashed rgba(255,255,255,.92);
+}
+.seat .bet-chip.below{top:calc(100% + 7px); left:50%; transform:translateX(-50%)}
+.seat .bet-chip.below-in-l{top:calc(100% + 7px); left:calc(50% + 34px); transform:translateX(-50%)}
+.seat .bet-chip.below-in-r{top:calc(100% + 7px); left:calc(50% - 34px); transform:translateX(-50%)}
+.seat .bet-chip.side-r{top:56px; left:calc(100% - 4px)}
+.seat .bet-chip.side-l{top:56px; right:calc(100% - 4px)}
+
+/* ---------- herói ---------- */
+.hero-zone{
+  flex:none; position:relative; z-index:6; display:flex; flex-direction:column; align-items:center;
+  margin-top:-30px; padding:0 12px;
+}
+.hero-cards{position:relative; display:flex; justify-content:center}
+.hero-cards .card{width:clamp(56px,17.5vw,82px)}
+.hero-cards .card:first-child{--rot:-3deg; transform:rotate(-3deg); margin-right:6px}
+.hero-cards .card:last-child{--rot:3deg; transform:rotate(3deg)}
+.hero-cards.glow::before{
+  content:""; position:absolute; left:50%; top:50%; width:230px; height:230px;
+  transform:translate(-50%,-50%); border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, rgba(255,201,77,.34) 0%, rgba(255,201,77,0) 68%);
+  animation:heroGlow 1.1s ease-in-out infinite;
+}
+@keyframes heroGlow{0%,100%{opacity:.65}50%{opacity:1}}
+.hero-dealer{left:calc(50% - 92px); bottom:6px; width:24px; height:24px; font-size:12.5px}
+.hero-bet{position:absolute; right:calc(50% - 118px); bottom:10px}
+.hero-plate{
+  margin-top:6px; min-width:min(232px,86vw); max-width:92vw; text-align:center;
+  background:var(--plate); border:1px solid var(--panel-border); border-radius:19px;
+  padding:5px 18px 6px; box-shadow:0 4px 10px rgba(0,0,0,.42);
+}
+.hero-plate.turn{border-color:var(--gold)}
+.hero-plate .l1{font-size:13.5px; font-weight:800; white-space:nowrap}
+.hero-plate .l2{font-size:11.5px; font-weight:800; color:var(--gold); min-height:14px; white-space:nowrap}
+.hero-plate .l2.allin{color:#FF8A94}
+.hero-plate .l2.muted{color:var(--muted)}
+
+/* ---------- controlos ---------- */
+.controls{
+  flex:none; padding:6px 14px 10px; min-height:202px;
+  display:flex; flex-direction:column; justify-content:flex-end; gap:6px;
+}
+.info-row{display:flex; align-items:center; gap:10px; min-height:34px}
+.info-row .info{flex:1; font-weight:800; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.quick-row{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+.quick-row button{
+  min-height:35px; border-radius:11px; font-weight:800; font-size:13.5px;
+  background:var(--panel); border:1px solid var(--panel-border); color:var(--cream);
+  touch-action:manipulation; padding:4px 2px;
+}
+.quick-row button.allin{background:#7A1F2B; border-color:#FF8A94; color:#FFE3E6}
+.quick-row button.sel{border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold)}
+.quick-row button:disabled{opacity:.45; cursor:default}
+.raise-pill{
+  align-self:center; background:var(--gold); color:var(--ink); font-weight:900; font-size:13px;
+  padding:4px 16px; border-radius:999px; white-space:nowrap; max-width:100%;
+  overflow:hidden; text-overflow:ellipsis;
+}
+.raise-pill.off{background:#3A4763; color:var(--muted)}
+.slider-row{display:flex; align-items:center; padding:0 4px}
+input[type=range]{
+  -webkit-appearance:none; appearance:none; width:100%; height:27px; background:transparent; margin:0;
+}
+input[type=range]::-webkit-slider-runnable-track{height:10px; border-radius:5px; background:linear-gradient(90deg,var(--gold) var(--fill,0%),var(--panel) var(--fill,0%))}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:27px; height:27px; margin-top:-8.5px; border-radius:50%;
+  background:var(--cream); border:6px solid var(--ink); box-shadow:0 2px 7px rgba(0,0,0,.5); cursor:pointer;
+}
+input[type=range]::-moz-range-track{height:10px; border-radius:5px; background:var(--panel)}
+input[type=range]::-moz-range-progress{height:10px; border-radius:5px; background:var(--gold)}
+input[type=range]::-moz-range-thumb{
+  width:15px; height:15px; border-radius:50%; background:var(--cream);
+  border:6px solid var(--ink); box-shadow:0 2px 7px rgba(0,0,0,.5); cursor:pointer;
+}
+input[type=range]:disabled{opacity:.4}
+.action-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+.action-row .btn{min-height:52px; font-size:15.5px; padding:8px 4px}
+.waiting{
+  flex:1; display:flex; align-items:center; justify-content:center;
+  color:var(--muted); font-size:14.5px; font-weight:700; text-align:center; padding:8px;
+}
+.result-box{
+  background:var(--plate); border:1px solid var(--gold); border-radius:16px;
+  padding:10px 14px; text-align:center; font-size:15px; font-weight:800; line-height:1.45;
+}
+.result-box .gold{color:var(--gold)}
+.hand-over-row{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.hand-over-row .btn{min-height:56px; font-size:16px}
+
+/* ---------- overlays ---------- */
+.overlay{
+  position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+  background:rgba(10,20,40,.72); padding:18px 14px calc(18px + env(safe-area-inset-bottom));
+}
+.overlay.open{display:flex}
+.panel{
+  width:min(520px,100%); max-height:100%; overflow-y:auto; border-radius:20px;
+  background:#12264A; border:1px solid var(--panel-border); padding:22px 22px 18px;
+  box-shadow:0 18px 44px rgba(0,0,0,.55);
+}
+.panel h2{margin:0 0 14px; text-align:center; font-size:20px}
+.panel h2.gold{color:var(--gold)}
+.panel .body{font-size:14.5px; line-height:1.55; color:#D8E4F8}
+.panel .body p{margin:0 0 9px}
+.panel .body ol{margin:6px 0 10px; padding-left:24px}
+.panel .body li{margin-bottom:4px}
+.panel .stack{display:flex; flex-direction:column; gap:12px; margin-top:16px}
+.panel .stack .btn{min-height:54px; font-size:15.5px}
+.stat-row{display:flex; justify-content:space-between; gap:14px; padding:9px 2px; border-bottom:1px solid rgba(61,90,140,.5); font-size:15px}
+.stat-row span:first-child{color:var(--muted)}
+.stat-row span:last-child{font-weight:900}
+.suggestion-body{font-size:15.5px; line-height:1.6; color:#D8E4F8}
+
+/* ---------- ecrãs baixos / landscape / desktop ---------- */
+@media (max-height:700px){
+  .hero-cards .card{width:clamp(50px,15vw,64px)}
+  .hero-zone{margin-top:-24px}
+  .controls{min-height:186px; gap:5px; padding-top:5px}
+  .action-row .btn{min-height:48px}
+  .quick-row button{min-height:33px}
+  .seat .avatar{width:40px; height:40px; font-size:18px}
+  .seat{width:96px}
+  .board-cards .card,.board-cards .card-slot{width:clamp(33px,10vw,52px)}
+}
+@media (min-width:1024px), (orientation:landscape) and (max-height:620px){
+  #gameScreen{
+    display:none;
+    grid-template-columns:minmax(0,1fr) 348px;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"top top" "stage hero" "stage controls";
+  }
+  #gameScreen.active{display:grid}
+  .topbar{grid-area:top}
+  .stage-wrap{grid-area:stage; margin:2px 4px 10px 10px}
+  .hero-zone{grid-area:hero; margin-top:6px; align-self:end}
+  .controls{grid-area:controls; min-height:0; padding:8px 16px 16px}
+  .hero-cards .card{width:clamp(48px,11vh,76px)}
+  .board-cards .card,.board-cards .card-slot{width:clamp(40px,12vh,60px)}
+  .board-zone,.board-zone.low{top:58%}
+  .seat{width:112px}
+}
+@media (prefers-reduced-motion:reduce){
+  .card.flip-in,.hero-cards .card.deal-in,.seat.turn .avatar,.hero-cards.glow::before{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- MENU -->
+  <section id="menuScreen" class="screen active" aria-label="Menu principal">
+    <div class="menu-inner">
+      <h1 class="menu-title">♠ Poker da Casa ♥</h1>
+      <p class="menu-sub">Texas Hold'em contra bots · fichas virtuais</p>
+      <div class="deco-cards" id="decoCards" aria-hidden="true"></div>
+      <div class="deco-chips" aria-hidden="true">
+        <div class="chip-coin chip-red"></div>
+        <div class="chip-coin chip-gold big"></div>
+        <div class="chip-coin chip-blue"></div>
+      </div>
+      <div id="menuSelectors"></div>
+      <button class="btn primary menu-play" data-action="play">▶&nbsp; Jogar</button>
+      <div class="menu-row">
+        <button class="btn" data-action="rules">Regras</button>
+        <button class="btn" data-action="stats">Estatísticas</button>
+      </div>
+      <p class="menu-foot">Sem dinheiro real. Só diversão.</p>
+    </div>
+  </section>
+
+  <!-- JOGO -->
+  <section id="gameScreen" class="screen" aria-label="Mesa de poker">
+    <header class="topbar">
+      <button class="icon-btn" data-action="pause" aria-label="Pausa e menu">☰</button>
+      <div class="titles">
+        <div class="t">Poker da Casa</div>
+        <div class="s" id="topSub">Normal · blinds 5/10</div>
+      </div>
+      <button class="icon-btn" data-action="soundToggle" id="soundBtn" aria-label="Ligar ou desligar o som">🔊</button>
+    </header>
+    <div class="stage-wrap" id="stageWrap"></div>
+    <div class="hero-zone" id="heroZone"></div>
+    <div class="controls" id="controls"></div>
+  </section>
+</div>
+
+<!-- OVERLAYS -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="panel" id="overlayPanel"></div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Poker da Casa — versão web (ficheiro único, sem dependências)
+   Motor fiel ao Android v1.4: Card / HandEval / PokerEngine / BotBrain.
+   O motor está separado da UI e é exportável para testes em Node.
+   ===================================================================== */
+
+/* ---------------- Cartas ---------------- */
+var SUIT_SYMBOLS = ["♠", "♥", "♦", "♣"];           // Espadas, Copas, Ouros, Paus
+var SUIT_NAMES = ["Espadas", "Copas", "Ouros", "Paus"];
+function makeCard(rank, suit) { return { rank: rank, suit: suit }; }
+function cardId(c) { return c.suit * 13 + (c.rank - 2); }
+function cardFromId(id) { return { rank: id % 13 + 2, suit: Math.floor(id / 13) }; }
+function cardRed(c) { return c.suit === 1 || c.suit === 2; }
+function rankLabel(rank) {
+  return rank === 14 ? "A" : rank === 13 ? "K" : rank === 12 ? "Q" : rank === 11 ? "J" : String(rank);
+}
+function rankName(rank) {
+  return rank === 14 ? "Ás" : rank === 13 ? "Rei" : rank === 12 ? "Dama" : rank === 11 ? "Valete" : String(rank);
+}
+function cardStr(c) { return rankLabel(c.rank) + SUIT_SYMBOLS[c.suit]; }
+/** RNG com semente (testes reprodutíveis). Devolve função () -> [0,1). */
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------- Avaliação de mãos ---------------- */
+var CAT = { CARTA_ALTA: 0, PAR: 1, DOIS_PARES: 2, TRIO: 3, SEQUENCIA: 4, COR: 5,
+            FULL_HOUSE: 6, QUADRA: 7, SEQUENCIA_COR: 8, ROYAL: 9 };
+var CAT_NAMES = ["Carta alta", "Par", "Dois pares", "Trio", "Sequência",
+                 "Cor", "Full house", "Quadra", "Sequência de cor", "Royal flush"];
+function categoryOf(score) { return Math.floor(score / 1048576); } // score >> 20
+function packScore(category, tie) {
+  var s = category * 1048576;
+  for (var i = 0; i < 5; i++) s += (tie[i] || 0) * Math.pow(16, 4 - i);
+  return s;
+}
+/** Pontuação de exatamente 5 cartas (igual ao HandEval.eval5 do Android). */
+function eval5(c) {
+  var ranks = [], flush = true, i, r;
+  for (i = 0; i < 5; i++) { ranks.push(c[i].rank); if (c[i].suit !== c[0].suit) flush = false; }
+  ranks.sort(function (a, b) { return a - b; });
+  var count = new Array(15).fill(0);
+  for (i = 0; i < 5; i++) count[ranks[i]]++;
+  var groups = []; // [contagem, valor], valor desc; depois contagem desc (estável)
+  for (r = 14; r >= 2; r--) if (count[r] > 0) groups.push([count[r], r]);
+  groups.sort(function (a, b) { return b[0] - a[0] || b[1] - a[1]; });
+  var g = groups.length, straight = false, straightHigh = 0;
+  if (g === 5) {
+    if (ranks[4] - ranks[0] === 4) { straight = true; straightHigh = ranks[4]; }
+    else if (ranks[0] === 2 && ranks[1] === 3 && ranks[2] === 4 && ranks[3] === 5 && ranks[4] === 14) {
+      straight = true; straightHigh = 5; // roda A-2-3-4-5
+    }
+  }
+  var category, tie = [0, 0, 0, 0, 0], k;
+  if (straight && flush) {
+    category = straightHigh === 14 ? CAT.ROYAL : CAT.SEQUENCIA_COR; tie[0] = straightHigh;
+  } else if (groups[0][0] === 4) {
+    category = CAT.QUADRA; tie[0] = groups[0][1]; tie[1] = groups[1][1];
+  } else if (groups[0][0] === 3 && groups[1][0] === 2) {
+    category = CAT.FULL_HOUSE; tie[0] = groups[0][1]; tie[1] = groups[1][1];
+  } else if (flush) {
+    category = CAT.COR; for (i = 0; i < 5; i++) tie[i] = ranks[4 - i];
+  } else if (straight) {
+    category = CAT.SEQUENCIA; tie[0] = straightHigh;
+  } else if (groups[0][0] === 3) {
+    category = CAT.TRIO; tie[0] = groups[0][1]; k = 1;
+    for (i = 1; i < g; i++) tie[k++] = groups[i][1];
+  } else if (groups[0][0] === 2 && groups[1][0] === 2) {
+    category = CAT.DOIS_PARES;
+    tie[0] = Math.max(groups[0][1], groups[1][1]);
+    tie[1] = Math.min(groups[0][1], groups[1][1]);
+    tie[2] = groups[2][1];
+  } else if (groups[0][0] === 2) {
+    category = CAT.PAR; tie[0] = groups[0][1]; k = 1;
+    for (i = 1; i < g; i++) tie[k++] = groups[i][1];
+  } else {
+    category = CAT.CARTA_ALTA; for (i = 0; i < 5; i++) tie[i] = ranks[4 - i];
+  }
+  return packScore(category, tie);
+}
+/** Avalia 5 a 7 cartas: {score, category, name, best5}. */
+function evaluate(cards) {
+  var n = cards.length;
+  if (n < 5 || n > 7) throw new Error("5 a 7 cartas: " + n);
+  if (n === 5) {
+    var s5 = eval5(cards);
+    return { score: s5, category: categoryOf(s5), name: CAT_NAMES[categoryOf(s5)], best5: cards.slice() };
+  }
+  var best = -1, best5 = null, idx = [0, 1, 2, 3, 4], five = new Array(5), i;
+  while (true) {
+    for (i = 0; i < 5; i++) five[i] = cards[idx[i]];
+    var s = eval5(five);
+    if (s > best) { best = s; best5 = five.slice(); }
+    i = 4;
+    while (i >= 0 && idx[i] === n - 5 + i) i--;
+    if (i < 0) break;
+    idx[i]++;
+    for (var j = i + 1; j < 5; j++) idx[j] = idx[j - 1] + 1;
+  }
+  return { score: best, category: categoryOf(best), name: CAT_NAMES[categoryOf(best)], best5: best5 };
+}
+/**
+ * Pontuação rápida de 7 cartas (equivalente a evaluate().score; testado em Node).
+ * Usada no Monte Carlo para a equity ser instantânea no telemóvel.
+ */
+function score7(cards) {
+  var count = new Array(15).fill(0), suitCount = [0, 0, 0, 0], i, r;
+  var suitRanks = [[], [], [], []];
+  for (i = 0; i < 7; i++) {
+    count[cards[i].rank]++; suitCount[cards[i].suit]++;
+    suitRanks[cards[i].suit].push(cards[i].rank);
+  }
+  var flushSuit = -1;
+  for (i = 0; i < 4; i++) if (suitCount[i] >= 5) flushSuit = i;
+  function straightHigh(present) {
+    for (var hi = 14; hi >= 6; hi--) {
+      if (present[hi] && present[hi - 1] && present[hi - 2] && present[hi - 3] && present[hi - 4]) return hi;
+    }
+    if (present[14] && present[5] && present[4] && present[3] && present[2]) return 5; // roda
+    return 0;
+  }
+  if (flushSuit >= 0) {
+    var fp = new Array(15).fill(0);
+    suitRanks[flushSuit].forEach(function (x) { fp[x] = 1; });
+    var sf = straightHigh(fp);
+    if (sf) return packScore(sf === 14 ? CAT.ROYAL : CAT.SEQUENCIA_COR, [sf]);
+  }
+  var quads = [], trips = [], pairs = [], singles = [];
+  for (r = 14; r >= 2; r--) {
+    if (count[r] === 4) quads.push(r);
+    else if (count[r] === 3) trips.push(r);
+    else if (count[r] === 2) pairs.push(r);
+    else if (count[r] === 1) singles.push(r);
+  }
+  function topKickers(exclude, k) {
+    var out = [];
+    for (var rr = 14; rr >= 2 && out.length < k; rr--) {
+      if (count[rr] > 0 && exclude.indexOf(rr) < 0) out.push(rr);
+    }
+    return out;
+  }
+  if (quads.length) return packScore(CAT.QUADRA, [quads[0]].concat(topKickers(quads, 1)));
+  if (trips.length && (trips.length > 1 || pairs.length)) {
+    return packScore(CAT.FULL_HOUSE, [trips[0], trips.length > 1 ? trips[1] : pairs[0]]);
+  }
+  if (flushSuit >= 0) {
+    var fr = suitRanks[flushSuit].slice().sort(function (a, b) { return b - a; }).slice(0, 5);
+    return packScore(CAT.COR, fr);
+  }
+  var present = new Array(15).fill(0);
+  for (r = 2; r <= 14; r++) if (count[r] > 0) present[r] = 1;
+  var sh = straightHigh(present);
+  if (sh) return packScore(CAT.SEQUENCIA, [sh]);
+  if (trips.length) return packScore(CAT.TRIO, [trips[0]].concat(topKickers(trips, 2)));
+  if (pairs.length >= 2) return packScore(CAT.DOIS_PARES, [pairs[0], pairs[1]].concat(topKickers([pairs[0], pairs[1]], 1)));
+  if (pairs.length === 1) return packScore(CAT.PAR, [pairs[0]].concat(topKickers(pairs, 3)));
+  return packScore(CAT.CARTA_ALTA, topKickers([], 5));
+}
+/**
+ * Equity estimada (0..1) da mão hero contra `opponents` mãos aleatórias,
+ * dado o board atual (0, 3, 4 ou 5 cartas). Empates contam fração do pote.
+ */
+function equity(hero, board, opponents, iterations, rng) {
+  if (opponents <= 0) return 1.0;
+  var used = new Array(52).fill(false), i, o;
+  hero.forEach(function (c) { used[cardId(c)] = true; });
+  board.forEach(function (c) { used[cardId(c)] = true; });
+  var deck = [];
+  for (i = 0; i < 52; i++) if (!used[i]) deck.push(i);
+  var dn = deck.length, needBoard = 5 - board.length, draw = needBoard + 2 * opponents;
+  var heroAll = new Array(7), oppAll = new Array(7), total = 0, work = new Array(dn);
+  heroAll[0] = hero[0]; heroAll[1] = hero[1];
+  for (var it = 0; it < iterations; it++) {
+    for (i = 0; i < dn; i++) work[i] = deck[i];
+    for (i = 0; i < draw; i++) { // Fisher-Yates parcial
+      var j = i + Math.floor(rng() * (dn - i));
+      var t = work[i]; work[i] = work[j]; work[j] = t;
+    }
+    for (i = 0; i < board.length; i++) { heroAll[2 + i] = board[i]; oppAll[2 + i] = board[i]; }
+    for (i = 0; i < needBoard; i++) {
+      var c = cardFromId(work[i]);
+      heroAll[2 + board.length + i] = c; oppAll[2 + board.length + i] = c;
+    }
+    var heroScore = score7(heroAll), better = 0, tied = 0;
+    for (o = 0; o < opponents; o++) {
+      oppAll[0] = cardFromId(work[needBoard + 2 * o]);
+      oppAll[1] = cardFromId(work[needBoard + 2 * o + 1]);
+      var s = score7(oppAll);
+      if (s > heroScore) better++; else if (s === heroScore) tied++;
+    }
+    if (better === 0) total += 1.0 / (tied + 1);
+  }
+  return total / iterations;
+}
+function holeDescription(hole) {
+  var a = hole[0], b = hole[1];
+  if (a.rank === b.rank) return "Par de " + rankName(a.rank).toLowerCase() + "s na mão";
+  var s = rankName(a.rank) + " e " + rankName(b.rank);
+  if (a.suit === b.suit) s += " do mesmo naipe";
+  if (Math.abs(a.rank - b.rank) === 1) s += ", ligadas";
+  return s;
+}
+/** Força pré-flop aproximada 0..1 (fórmula de Chen normalizada). */
+function chenStrength(hole) {
+  var hi = Math.max(hole[0].rank, hole[1].rank), lo = Math.min(hole[0].rank, hole[1].rank), score;
+  if (hi === 14) score = 10; else if (hi === 13) score = 8;
+  else if (hi === 12) score = 7; else if (hi === 11) score = 6;
+  else score = hi / 2.0;
+  if (hi === lo) score = Math.max(5, score * 2);
+  else {
+    if (hole[0].suit === hole[1].suit) score += 2;
+    var gap = hi - lo - 1;
+    if (gap === 1) score -= 1; else if (gap === 2) score -= 2;
+    else if (gap === 3) score -= 4; else if (gap >= 4) score -= 5;
+    if (gap <= 1 && hi < 12) score += 1;
+  }
+  return Math.max(0, Math.min(1, score / 20.0));
+}
+function shuffledDeck(rng) {
+  var deck = [], s, r, i, j, t;
+  for (s = 0; s < 4; s++) for (r = 2; r <= 14; r++) deck.push(makeCard(r, s));
+  for (i = deck.length - 1; i > 0; i--) {
+    j = Math.floor(rng() * (i + 1)); t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+  }
+  return deck;
+}
+
+/* ---------------- Motor Texas Hold'em No Limit ----------------
+   Porta fiel do PokerEngine.java: blinds 5/10, dealer rotativo (heads-up
+   correto), raise mínimo, all-in incompleto sem reabrir, side pots,
+   split pots com ficha ímpar, devolução de aposta não igualada. */
+var Action = { FOLD: "FOLD", CHECK: "CHECK", CALL: "CALL", RAISE_TO: "RAISE_TO", ALL_IN: "ALL_IN" };
+
+function PokerEngine(names, bots, startingStack, smallBlind, bigBlind, rng) {
+  this.smallBlind = smallBlind; this.bigBlind = bigBlind;
+  this.rng = rng || Math.random;
+  this.players = names.map(function (name, i) {
+    return {
+      name: name, bot: !!bots[i], stack: startingStack,
+      hole: [null, null], inHand: false, folded: false, allIn: false,
+      bet: 0, totalBet: 0, lastAction: "",
+      looseness: 0.5, aggression: 0.5, actedThisRound: false, canRaise: true,
+      active: function () { return this.inHand && !this.folded; },
+      canAct: function () { return this.active() && !this.allIn && this.stack > 0; }
+    };
+  });
+  this.board = []; this.results = []; this.events = [];
+  this.dealer = -1; this.street = 0; this.actor = -1;
+  this.currentBet = 0; this.minRaise = 0; this.handOver = true; this.handNumber = 0;
+  this.winningCardIds = []; this.showdownNames = []; this.totalPotAwarded = 0;
+  this.deck = []; this.stackedDeck = null;
+  this.pending = new Array(this.players.length).fill(false);
+}
+PokerEngine.prototype.potTotal = function () {
+  return this.players.reduce(function (s, p) { return s + p.totalBet; }, 0);
+};
+PokerEngine.prototype.toCall = function (idx) {
+  return Math.max(0, this.currentBet - this.players[idx].bet);
+};
+PokerEngine.prototype.activeCount = function () {
+  return this.players.filter(function (p) { return p.active(); }).length;
+};
+PokerEngine.prototype.playersWithChips = function () {
+  return this.players.filter(function (p) { return p.stack > 0; }).length;
+};
+PokerEngine.prototype.canCheck = function (idx) { return this.toCall(idx) === 0; };
+PokerEngine.prototype.minRaiseTo = function () { return this.currentBet + this.minRaise; };
+PokerEngine.prototype.maxRaiseTo = function (idx) {
+  var p = this.players[idx]; return p.bet + p.stack;
+};
+PokerEngine.prototype.canRaise = function (idx) {
+  var p = this.players[idx];
+  if (!p.canAct() || !p.canRaise) return false;
+  if (this.maxRaiseTo(idx) <= this.currentBet) return false; // só iguala ou menos
+  for (var i = 0; i < this.players.length; i++) {
+    if (i === idx) continue;
+    var q = this.players[i];
+    if (q.active() && q.stack > 0) return true; // adversário com fichas p/ responder
+  }
+  return false;
+};
+PokerEngine.prototype.streetName = function () {
+  return ["Pré-flop", "Flop", "Turn", "River", "Showdown"][this.street] || "Showdown";
+};
+PokerEngine.prototype.addChips = function (idx, amount) { this.players[idx].stack += amount; };
+/** Gancho de testes: próximas cartas a sair, pela ordem indicada. */
+PokerEngine.prototype.stackDeck = function (topFirst) { this.stackedDeck = topFirst.slice(); };
+PokerEngine.prototype.boardString = function () { return this.board.map(cardStr).join(" "); };
+PokerEngine.prototype.equityFor = function (idx, iterations, rng) {
+  var opponents = 0, i;
+  for (i = 0; i < this.players.length; i++)
+    if (i !== idx && this.players[i].active()) opponents++;
+  return equity(this.players[idx].hole, this.board, opponents, iterations, rng || this.rng);
+};
+
+PokerEngine.prototype.startHand = function () {
+  this.board = []; this.results = []; this.winningCardIds = []; this.events = [];
+  this.totalPotAwarded = 0; this.street = 0; this.handOver = false; this.handNumber++;
+  this.showdownNames = new Array(this.players.length).fill(null);
+  this.players.forEach(function (p) {
+    p.inHand = p.stack > 0; p.folded = false; p.allIn = false;
+    p.bet = 0; p.totalBet = 0; p.hole = [null, null]; p.lastAction = "";
+    p.actedThisRound = false; p.canRaise = true;
+  });
+  if (this.playersWithChips() < 2) { this.handOver = true; this.actor = -1; return; }
+  this.dealer = this._nextWithChips(this.dealer);
+  var headsUp = this._countInHand() === 2;
+  var sbIdx = headsUp ? this.dealer : this._nextInHand(this.dealer);
+  var bbIdx = this._nextInHand(sbIdx);
+  this.deck = this.stackedDeck !== null ? this.stackedDeck : shuffledDeck(this.rng);
+  this.stackedDeck = null;
+  var start = this._nextInHand(this.dealer), round, k, i;
+  for (round = 0; round < 2; round++) {
+    i = start;
+    for (k = 0; k < this._countInHand(); k++) {
+      this.players[i].hole[round] = this._draw();
+      i = this._nextInHand(i);
+    }
+  }
+  this._postBlind(sbIdx, this.smallBlind, "Blind pequeno");
+  this._postBlind(bbIdx, this.bigBlind, "Blind grande");
+  this.currentBet = Math.max(this.players[sbIdx].bet, this.players[bbIdx].bet);
+  this.minRaise = this.bigBlind;
+  for (i = 0; i < this.players.length; i++) this.pending[i] = this.players[i].canAct();
+  this.events.push("Mão " + this.handNumber + " · blinds " + this.smallBlind + "/" + this.bigBlind);
+  var first = headsUp ? this.dealer : this._nextInHand(bbIdx);
+  this.actor = this._firstPendingFrom(first);
+  if (this.actor < 0) this._advanceIfNeeded(); // blinds all-in: corre o board
+};
+PokerEngine.prototype._postBlind = function (idx, amount, label) {
+  var p = this.players[idx], pay = Math.min(amount, p.stack);
+  p.stack -= pay; p.bet += pay; p.totalBet += pay;
+  if (p.stack === 0) p.allIn = true;
+  p.lastAction = label + " " + pay + (p.allIn ? " (all-in)" : "");
+};
+PokerEngine.prototype.act = function (action, raiseTo) {
+  if (this.handOver || this.actor < 0) throw new Error("sem ator");
+  var idx = this.actor, p = this.players[idx], call = this.toCall(idx);
+  raiseTo = raiseTo || 0;
+  if (action === Action.FOLD) {
+    p.folded = true; p.lastAction = "Desistiu"; this.pending[idx] = false;
+    this.events.push(p.name + " desistiu");
+  } else if (action === Action.CHECK) {
+    if (call > 0) throw new Error("não pode passar, deve " + call);
+    p.lastAction = "Passou"; this.pending[idx] = false;
+  } else if (action === Action.CALL) {
+    this._payChips(p, Math.min(call, p.stack));
+    p.lastAction = p.allIn ? "All-in " + p.bet : "Igualou " + p.bet;
+    this.pending[idx] = false;
+    this.events.push(p.name + " igualou para " + p.bet);
+  } else if (action === Action.ALL_IN) {
+    raiseTo = this.maxRaiseTo(idx);
+    if (raiseTo <= this.currentBet) this._actAsCallAllIn(idx);
+    else this._doRaise(idx, raiseTo);
+  } else if (action === Action.RAISE_TO) {
+    if (!this.canRaise(idx)) throw new Error("não pode subir");
+    if (raiseTo > this.maxRaiseTo(idx)) raiseTo = this.maxRaiseTo(idx);
+    var allInRaise = raiseTo === this.maxRaiseTo(idx);
+    if (raiseTo < this.minRaiseTo() && !allInRaise)
+      throw new Error("subida mínima é " + this.minRaiseTo());
+    if (raiseTo <= this.currentBet) throw new Error("subida tem de passar " + this.currentBet);
+    this._doRaise(idx, raiseTo);
+  } else {
+    throw new Error("ação desconhecida: " + action);
+  }
+  p.actedThisRound = true;
+  this._advanceIfNeeded();
+};
+PokerEngine.prototype._actAsCallAllIn = function (idx) {
+  var p = this.players[idx];
+  this._payChips(p, p.stack);
+  p.lastAction = "All-in " + p.bet; this.pending[idx] = false;
+  this.events.push(p.name + " foi all-in com " + p.bet);
+};
+PokerEngine.prototype._doRaise = function (idx, raiseTo) {
+  var p = this.players[idx], raiseSize = raiseTo - this.currentBet, i, q;
+  this._payChips(p, raiseTo - p.bet);
+  var fullRaise = raiseSize >= this.minRaise;
+  this.currentBet = raiseTo;
+  p.lastAction = p.allIn ? "All-in " + raiseTo : "Subiu para " + raiseTo;
+  this.events.push(p.name + (p.allIn ? " foi all-in para " : " subiu para ") + raiseTo);
+  this.pending[idx] = false;
+  if (fullRaise) {
+    this.minRaise = raiseSize;
+    for (i = 0; i < this.players.length; i++) {
+      q = this.players[i]; q.canRaise = true;
+      if (i !== idx && q.canAct()) this.pending[i] = true;
+    }
+  } else {
+    // subida incompleta (all-in curto): quem já agiu só pode igualar/desistir
+    for (i = 0; i < this.players.length; i++) {
+      if (i === idx) continue;
+      q = this.players[i];
+      if (q.canAct() && q.bet < this.currentBet) {
+        this.pending[i] = true;
+        if (q.actedThisRound) q.canRaise = false;
+      }
+    }
+  }
+};
+PokerEngine.prototype._payChips = function (p, amount) {
+  p.stack -= amount; p.bet += amount; p.totalBet += amount;
+  if (p.stack === 0) p.allIn = true;
+};
+PokerEngine.prototype._advanceIfNeeded = function () {
+  while (true) {
+    if (this.activeCount() <= 1) { this._finishByFold(); return; }
+    var next = this._firstPendingFrom(this.actor + 1);
+    if (next >= 0) { this.actor = next; return; }
+    if (this.street >= 3) { this._finishShowdown(); return; }
+    this._nextStreet();
+    var canAct = this.players.filter(function (p) { return p.canAct(); }).length;
+    if (canAct <= 1) { // ninguém (ou só um) pode apostar: corre o board
+      this.pending.fill(false);
+      continue;
+    }
+    this.actor = this._firstPendingFrom(this.dealer + 1);
+    if (this.actor >= 0) return;
+  }
+};
+PokerEngine.prototype._nextStreet = function () {
+  this.street++;
+  this.players.forEach(function (p) {
+    p.bet = 0; p.actedThisRound = false; p.canRaise = true;
+    if (p.active() && !p.allIn) p.lastAction = "";
+  });
+  this.currentBet = 0; this.minRaise = this.bigBlind;
+  if (this.street === 1) { this.board.push(this._draw(), this._draw(), this._draw()); }
+  else this.board.push(this._draw());
+  for (var i = 0; i < this.players.length; i++) this.pending[i] = this.players[i].canAct();
+  this.events.push(this.streetName() + ": " + this.boardString());
+};
+PokerEngine.prototype._draw = function () {
+  if (!this.deck.length) throw new Error("baralho vazio");
+  return this.deck.shift();
+};
+PokerEngine.prototype._refundUncalled = function () {
+  var max = 0, second = 0, maxIdx = -1, i, t;
+  for (i = 0; i < this.players.length; i++) {
+    t = this.players[i].totalBet;
+    if (t > max) { second = max; max = t; maxIdx = i; }
+    else if (t > second) second = t;
+  }
+  if (maxIdx >= 0 && max > second) {
+    var p = this.players[maxIdx], refund = max - second;
+    p.stack += refund; p.totalBet -= refund;
+    if (p.stack > 0) p.allIn = false;
+  }
+};
+/** Camadas de pote [{amount, eligible:[idx]}] a partir das contribuições. */
+PokerEngine.prototype._potLayers = function () {
+  var levels = [], i;
+  this.players.forEach(function (p) {
+    if (p.totalBet > 0 && levels.indexOf(p.totalBet) < 0) levels.push(p.totalBet);
+  });
+  levels.sort(function (a, b) { return a - b; });
+  var layers = [], prev = 0, self = this;
+  levels.forEach(function (level) {
+    var contributors = 0, eligible = [];
+    for (i = 0; i < self.players.length; i++) {
+      var p = self.players[i];
+      if (p.totalBet >= level) { contributors++; if (!p.folded) eligible.push(i); }
+    }
+    var amount = (level - prev) * contributors;
+    prev = level;
+    if (amount <= 0) return;
+    var last = layers[layers.length - 1];
+    if (!eligible.length && last) last.amount += amount; // fichas de quem desistiu ficam
+    else if (last && last.eligible.length === eligible.length &&
+             last.eligible.every(function (v, k) { return v === eligible[k]; })) last.amount += amount;
+    else layers.push({ amount: amount, eligible: eligible });
+  });
+  return layers;
+};
+PokerEngine.prototype._award = function (result) {
+  var share = Math.floor(result.amount / result.winners.length);
+  var remainder = result.amount - share * result.winners.length;
+  var n = this.players.length, dealer = this.dealer;
+  // ficha ímpar para o vencedor mais próximo à esquerda do dealer
+  var ordered = result.winners.slice().sort(function (a, b) {
+    return ((a - dealer - 1) % n + n) % n - (((b - dealer - 1) % n + n) % n);
+  });
+  var self = this;
+  result.winners.forEach(function (w) { self.players[w].stack += share; });
+  for (var i = 0; i < remainder; i++) this.players[ordered[i]].stack += 1;
+  this.totalPotAwarded += result.amount;
+  this.results.push(result);
+};
+PokerEngine.prototype._finishByFold = function () {
+  this._refundUncalled();
+  var winner = -1, i;
+  for (i = 0; i < this.players.length; i++) if (this.players[i].active()) winner = i;
+  var amount = this.potTotal();
+  this._award({ amount: amount, winners: [winner], handName: "" });
+  this.players[winner].lastAction = "Ganhou " + amount;
+  this.events.push(this.players[winner].name + " ganhou " + amount + " (todos desistiram)");
+  this._endHand();
+};
+PokerEngine.prototype._finishShowdown = function () {
+  while (this.board.length < 5) this.board.push(this._draw()); // all-ins: completa
+  this.street = 4;
+  this._refundUncalled();
+  var scores = new Array(this.players.length).fill(-1), i, self = this;
+  function sevenOf(p) { return [p.hole[0], p.hole[1]].concat(self.board); }
+  this.players.forEach(function (p, idx) {
+    if (!p.active()) return;
+    var res = evaluate(sevenOf(p));
+    scores[idx] = res.score; self.showdownNames[idx] = res.name;
+  });
+  this._potLayers().forEach(function (layer) {
+    var best = -1;
+    layer.eligible.forEach(function (idx) { best = Math.max(best, scores[idx]); });
+    var result = {
+      amount: layer.amount,
+      winners: layer.eligible.filter(function (idx) { return scores[idx] === best; }),
+      handName: CAT_NAMES[categoryOf(best)]
+    };
+    self._award(result);
+    result.winners.forEach(function (w) {
+      evaluate(sevenOf(self.players[w])).best5.forEach(function (c) {
+        if (self.winningCardIds.indexOf(cardId(c)) < 0) self.winningCardIds.push(cardId(c));
+      });
+    });
+    self.events.push(result.winners.map(function (w) { return self.players[w].name; }).join(" e ") +
+      " ganhou " + layer.amount + " com " + result.handName);
+  });
+  this._endHand();
+};
+PokerEngine.prototype._endHand = function () {
+  this.handOver = true; this.actor = -1; this.currentBet = 0;
+  this.players.forEach(function (p) { p.bet = 0; });
+};
+PokerEngine.prototype._countInHand = function () {
+  return this.players.filter(function (p) { return p.inHand; }).length;
+};
+PokerEngine.prototype._nextWithChips = function (from) {
+  var n = this.players.length, k, i;
+  for (k = 1; k <= n; k++) {
+    i = ((from + k) % n + n) % n;
+    if (this.players[i].stack > 0) return i;
+  }
+  return -1;
+};
+PokerEngine.prototype._nextInHand = function (from) {
+  var n = this.players.length, k, i;
+  for (k = 1; k <= n; k++) {
+    i = ((from + k) % n + n) % n;
+    if (this.players[i].inHand) return i;
+  }
+  return from;
+};
+PokerEngine.prototype._firstPendingFrom = function (from) {
+  var n = this.players.length, k, i;
+  for (k = 0; k < n; k++) {
+    i = ((from + k) % n + n) % n;
+    if (this.pending[i] && this.players[i].canAct()) return i;
+  }
+  return -1;
+};
+
+/* ---------------- Bots e sugestão ----------------
+   Porta do BotBrain.java: equity Monte Carlo, pot odds, posição, perfil
+   tight/loose + agressivo/passivo, push/fold curto, bluff ocasional.
+   Os bots nunca veem as cartas escondidas dos adversários. */
+var Difficulty = { FACIL: 0, NORMAL: 1, DIFICIL: 2 };
+
+function botDecide(e, idx, difficulty, rng) {
+  rng = rng || Math.random;
+  var p = e.players[idx], toCall = e.toCall(idx), pot = e.potTotal();
+  var iterations = difficulty === Difficulty.FACIL ? 120 : difficulty === Difficulty.NORMAL ? 350 : 700;
+  var eq = e.equityFor(idx, iterations, rng);
+  var loose = p.looseness, agg = p.aggression;
+  var n = e.players.length;
+  var distFromDealer = ((idx - e.dealer) % n + n) % n;
+  var late = distFromDealer >= n - 2 || idx === e.dealer;
+  var strength = eq + (late ? 0.04 : 0) + (loose - 0.5) * 0.10;
+
+  if (difficulty === Difficulty.FACIL && rng() < 0.14) { // erros ocasionais
+    if (toCall === 0) return { action: Action.CHECK, raiseTo: 0 };
+    if (toCall <= e.bigBlind * 2 && rng() < 0.5) return { action: Action.CALL, raiseTo: 0 };
+    return { action: Action.FOLD, raiseTo: 0 };
+  }
+  var stackBB = Math.floor(p.stack / Math.max(1, e.bigBlind));
+  if (stackBB <= 10 && toCall > 0) { // stack curto: push ou fold
+    var chen = chenStrength(p.hole);
+    if (strength > 0.42 || (e.street === 0 && chen > 0.38)) return { action: Action.ALL_IN, raiseTo: 0 };
+    if (toCall <= e.bigBlind && strength > 0.30) return { action: Action.CALL, raiseTo: 0 };
+    return { action: Action.FOLD, raiseTo: 0 };
+  }
+  var bluffChance = difficulty === Difficulty.DIFICIL ? 0.07 + agg * 0.06
+    : difficulty === Difficulty.NORMAL ? 0.03 + agg * 0.03 : 0.01;
+  var bluff = rng() < bluffChance && e.street >= 1;
+
+  if (toCall === 0) {
+    var betThreshold = 0.60 - agg * 0.14 - (difficulty === Difficulty.DIFICIL ? 0.03 : 0);
+    if ((strength > betThreshold || bluff) && e.canRaise(idx)) {
+      return raiseDecision(e, idx, betSize(e, pot, strength, agg, rng));
+    }
+    return { action: Action.CHECK, raiseTo: 0 };
+  }
+  var potOdds = toCall / (pot + toCall);
+  var callFactor = difficulty === Difficulty.FACIL ? 0.72 : difficulty === Difficulty.NORMAL ? 0.95 : 1.05;
+  var raiseThreshold = 0.74 - agg * 0.12;
+  if (strength > raiseThreshold && e.canRaise(idx) && rng() < 0.35 + agg * 0.6) {
+    return raiseDecision(e, idx, e.currentBet + betSize(e, pot + toCall, strength, agg, rng));
+  }
+  if (bluff && e.canRaise(idx) && toCall <= pot / 2) {
+    return raiseDecision(e, idx, e.currentBet + Math.max(e.minRaise, Math.floor(pot * 2 / 3)));
+  }
+  if (strength > potOdds * callFactor + 0.02) {
+    if (toCall >= p.stack && strength < potOdds + 0.08) return { action: Action.FOLD, raiseTo: 0 };
+    return { action: Action.CALL, raiseTo: 0 };
+  }
+  if (e.street === 0 && toCall <= e.bigBlind && strength > 0.22 + (1 - loose) * 0.1) {
+    return { action: Action.CALL, raiseTo: 0 }; // defesa barata nos blinds
+  }
+  return { action: Action.FOLD, raiseTo: 0 };
+}
+function betSize(e, pot, strength, agg, rng) {
+  var frac = 0.45 + rng() * 0.4 + (strength > 0.85 ? 0.25 : 0) + agg * 0.1;
+  var size = Math.max(Math.round(pot * frac), e.bigBlind);
+  var unit = Math.max(1, e.smallBlind);
+  return Math.max(unit, Math.floor(size / unit) * unit);
+}
+function raiseDecision(e, idx, raiseTo) {
+  var max = e.maxRaiseTo(idx);
+  if (raiseTo >= max) return { action: Action.ALL_IN, raiseTo: 0 };
+  raiseTo = Math.max(raiseTo, e.minRaiseTo());
+  if (raiseTo >= max) return { action: Action.ALL_IN, raiseTo: 0 };
+  return { action: Action.RAISE_TO, raiseTo: raiseTo };
+}
+/** Cartas por sair que sobem a categoria da mão atual. */
+function countOuts(hole, board, currentCategory) {
+  var used = new Array(52).fill(false), outs = 0, id;
+  hole.forEach(function (c) { used[cardId(c)] = true; });
+  board.forEach(function (c) { used[cardId(c)] = true; });
+  for (id = 0; id < 52; id++) {
+    if (used[id]) continue;
+    var cards = hole.concat(board, [cardFromId(id)]);
+    if (evaluate(cards).category > currentCategory) outs++;
+  }
+  return outs;
+}
+/** Sugestão explicada para o herói (mão, equity, outs, pot odds, recomendação). */
+function suggest(e, idx, rng) {
+  rng = rng || Math.random;
+  var p = e.players[idx], eq = e.equityFor(idx, 1200, rng);
+  var toCall = e.toCall(idx), pot = e.potTotal(), handDesc, outs = -1;
+  if (e.board.length >= 3) {
+    var res = evaluate(p.hole.concat(e.board));
+    handDesc = res.name;
+    if (e.board.length < 5) outs = countOuts(p.hole, e.board, res.category);
+  } else {
+    handDesc = holeDescription(p.hole);
+  }
+  var title, body = handDesc + ". Equity estimada: " + Math.round(eq * 100) +
+    "% contra " + Math.max(1, e.activeCount() - 1) + " adversário(s).";
+  if (outs > 0) body += " Tens cerca de " + outs + " outs para melhorar.";
+  if (toCall > 0) {
+    var potOdds = toCall / (pot + toCall);
+    body += " Igualar custa " + toCall + " para um pote de " + pot +
+      " (precisas de ~" + Math.round(potOdds * 100) + "%).";
+    if (eq > 0.72 && e.canRaise(idx)) {
+      title = "Sugestão: subir";
+      body += " Mão forte: sobe para extrair valor, por exemplo para " +
+        Math.min(e.maxRaiseTo(idx), e.currentBet + Math.max(e.minRaise, Math.floor(pot * 2 / 3))) + ".";
+    } else if (eq > potOdds + 0.03) {
+      title = "Sugestão: igualar";
+      body += " A equity compensa o preço: iguala.";
+    } else if (eq > potOdds - 0.05 && toCall <= e.bigBlind * 2) {
+      title = "Sugestão: igualar (barato)";
+      body += " Está no limite, mas o preço é baixo.";
+    } else {
+      title = "Sugestão: desistir";
+      body += " A equity não compensa o preço: desiste e guarda as fichas.";
+    }
+  } else if (eq > 0.62 && e.canRaise(idx)) {
+    title = "Sugestão: apostar";
+    body += " Estás à frente: aposta cerca de metade do pote (" +
+      Math.max(e.bigBlind, Math.floor(pot / 2)) + ") para valor.";
+  } else if (eq > 0.45) {
+    title = "Sugestão: passar";
+    body += " Mão média: passa e vê a próxima carta de graça.";
+  } else {
+    title = "Sugestão: passar";
+    body += " Mão fraca: passa; só continues se melhorar.";
+  }
+  return { title: title, body: body, equity: eq, outs: outs, handDesc: handDesc };
+}
+
+/* ---------------- Geometria das cartas (CardArt v1.4) ----------------
+   Pips só na zona central: nunca por cima dos índices dos cantos. */
+function pipPositions(rank) {
+  var c = 0.50, l = rank === 9 ? 0.375 : rank === 10 ? 0.405 : 0.385, r = 1 - l;
+  switch (rank) {
+    case 2: return [[c, .22, 0], [c, .78, 1]];
+    case 3: return [[c, .22, 0], [c, .50, 0], [c, .78, 1]];
+    case 4: return [[l, .22, 0], [r, .22, 0], [l, .78, 1], [r, .78, 1]];
+    case 5: return [[l, .22, 0], [r, .22, 0], [c, .50, 0], [l, .78, 1], [r, .78, 1]];
+    case 6: return [[l, .22, 0], [r, .22, 0], [l, .50, 0], [r, .50, 0], [l, .78, 1], [r, .78, 1]];
+    case 7: return [[l, .22, 0], [r, .22, 0], [c, .36, 0], [l, .50, 0], [r, .50, 0], [l, .78, 1], [r, .78, 1]];
+    case 8: return [[l, .22, 0], [r, .22, 0], [c, .36, 0], [l, .50, 0], [r, .50, 0], [c, .64, 1], [l, .78, 1], [r, .78, 1]];
+    case 9: return [[l, .20, 0], [r, .20, 0], [l, .40, 0], [r, .40, 0], [c, .50, 0], [l, .60, 1], [r, .60, 1], [l, .80, 1], [r, .80, 1]];
+    default: return [[l, .20, 0], [r, .20, 0], [c, .30, 0], [l, .40, 0], [r, .40, 0], [l, .60, 1], [r, .60, 1], [c, .70, 1], [l, .80, 1], [r, .80, 1]];
+  }
+}
+
+/* =====================================================================
+   UI (só corre no browser; em Node fica inerte para os testes do motor)
+   ===================================================================== */
+var BOT_NAMES = ["Inês", "Tiago", "Rita", "Miguel", "Sofia"];
+var BOT_PROFILES = [[0.35, 0.65], [0.65, 0.45], [0.80, 0.75], [0.45, 0.30], [0.60, 0.85]]; // [loose, agg]
+var AVATAR_COLORS = ["#D62839", "#1E6EC8", "#F5B000", "#7B4FA6", "#0E9E8A"];
+var STACK_OPTIONS = [500, 1000, 2500];
+var DIFF_NAMES = ["Fácil", "Normal", "Difícil"];
+/* Âncoras dos avatares na borda do oval (TableLayout.anchors), % da mesa. */
+function seatAnchors(bots) {
+  switch (bots) {
+    case 1: return [[50, 10]];
+    case 2: return [[26, 13], [74, 13]];
+    case 3: return [[14, 30], [50, 9], [86, 30]];
+    case 4: return [[13, 38], [30, 11], [70, 11], [87, 38]];
+    default: return [[13, 40], [16, 15], [50, 9], [84, 15], [87, 40]];
+  }
+}
+
+var UI = {
+  screen: "menu", overlay: null, overlayReturn: null,
+  settings: { bots: 3, difficulty: 1, stackIdx: 1, sound: true },
+  stats: { hands: 0, won: 0, biggest: 0, chipsWon: 0, rebuys: 0 },
+  engine: null, raiseTo: 0, raiseInit: false,
+  botTimer: null, botDelayBase: 750, botDelaySpan: 550,
+  countedHand: -1, gameId: 0, prevBoardCount: 0, prevHandNumber: -1,
+  suggestion: null
+};
+function storageGet(key, fallback) {
+  try {
+    var v = window.localStorage.getItem(key);
+    return v ? JSON.parse(v) : fallback;
+  } catch (err) { return fallback; }
+}
+function storageSet(key, value) {
+  try { window.localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* sem storage */ }
+}
+function saveSettings() { storageSet("pokerDaCasa.settings", UI.settings); }
+function saveStats() { storageSet("pokerDaCasa.stats", UI.stats); }
+function loadPersisted() {
+  var s = storageGet("pokerDaCasa.settings", null);
+  if (s) {
+    if (s.bots >= 1 && s.bots <= 5) UI.settings.bots = s.bots;
+    if (s.difficulty >= 0 && s.difficulty <= 2) UI.settings.difficulty = s.difficulty;
+    if (s.stackIdx >= 0 && s.stackIdx <= 2) UI.settings.stackIdx = s.stackIdx;
+    UI.settings.sound = s.sound !== false;
+  }
+  var st = storageGet("pokerDaCasa.stats", null);
+  if (st) ["hands", "won", "biggest", "chipsWon", "rebuys"].forEach(function (k) {
+    if (typeof st[k] === "number" && st[k] >= 0) UI.stats[k] = st[k];
+  });
+}
+
+/* ---------------- Sons WebAudio ---------------- */
+var audioCtx = null;
+function ensureAudio() {
+  if (!UI.settings.sound) return null;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  } catch (err) { return null; }
+}
+function tone(freq, dur, type, gain, delay, slideTo) {
+  var ctx = ensureAudio(); if (!ctx) return;
+  var t0 = ctx.currentTime + (delay || 0);
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = type || "sine"; osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(gain || 0.12, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(ctx.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+}
+function soundChip() { tone(1900, 0.055, "square", 0.05); tone(2600, 0.07, "square", 0.04, 0.045); }
+function soundCheck() { tone(210, 0.09, "sine", 0.16); tone(160, 0.08, "sine", 0.12, 0.07); }
+function soundFold() { tone(420, 0.16, "sine", 0.09, 0, 170); }
+function soundDeal() { tone(880, 0.05, "triangle", 0.07); tone(1170, 0.05, "triangle", 0.06, 0.06); }
+function soundAllIn() { tone(520, 0.14, "sawtooth", 0.06, 0, 1040); tone(1560, 0.12, "square", 0.045, 0.13); }
+function soundWin() { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.22, "triangle", 0.13, i * 0.11); }); }
+function playActionSound(action) {
+  if (action === Action.FOLD) soundFold();
+  else if (action === Action.CHECK) soundCheck();
+  else if (action === Action.ALL_IN) soundAllIn();
+  else soundChip();
+}
+
+/* ---------------- HTML das cartas ---------------- */
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function cardFaceHTML(card, extraClass) {
+  var suit = SUIT_SYMBOLS[card.suit], rank = card.rank, center = "", i;
+  if (rank === 14) {
+    center = '<span class="ace-ring"></span><span class="ace-suit">' + suit + "</span>";
+  } else if (rank >= 11) {
+    center = '<span class="face-frame"><span class="crown">♛</span>' +
+      '<span class="letter">' + rankLabel(rank) + '</span>' +
+      '<span class="fsuit">' + suit + "</span></span>";
+  } else {
+    var pips = pipPositions(rank);
+    for (i = 0; i < pips.length; i++) {
+      center += '<span class="pip' + (pips[i][2] ? " flip" : "") + '" style="left:' +
+        (pips[i][0] * 100) + "%;top:" + (pips[i][1] * 100) + '%">' + suit + "</span>";
+    }
+  }
+  var idx = '<span class="idx"><span class="r">' + rankLabel(rank) + '</span><span class="s">' + suit + "</span></span>";
+  var idxBr = '<span class="idx br"><span class="r">' + rankLabel(rank) + '</span><span class="s">' + suit + "</span></span>";
+  return '<div class="card rank' + rank + (rank === 10 ? " ten" : "") + (cardRed(card) ? " red" : "") +
+    (extraClass ? " " + extraClass : "") + '" role="img" aria-label="' +
+    esc(rankName(rank) + " de " + SUIT_NAMES[card.suit]) + '">' + center + idx + idxBr + "</div>";
+}
+function cardBackHTML(extraClass) {
+  return '<div class="card back' + (extraClass ? " " + extraClass : "") + '" aria-hidden="true">' +
+    '<span class="back-inner"></span><span class="back-ring">♠</span></div>';
+}
+
+/* ---------------- Menu ---------------- */
+function selectorHTML(label, options, selected, id) {
+  var h = '<div class="selector"><label>' + label + '</label><div class="options" role="group" aria-label="' + label + '">';
+  options.forEach(function (opt, i) {
+    h += '<button data-action="sel" data-sel="' + id + '" data-value="' + i + '"' +
+      (i === selected ? ' class="sel" aria-pressed="true"' : ' aria-pressed="false"') + ">" + opt + "</button>";
+  });
+  return h + "</div></div>";
+}
+function renderMenu() {
+  document.getElementById("decoCards").innerHTML =
+    cardFaceHTML(makeCard(14, 0)) + cardFaceHTML(makeCard(13, 1));
+  document.getElementById("menuSelectors").innerHTML =
+    selectorHTML("Adversários", ["1", "2", "3", "4", "5"], UI.settings.bots - 1, "bots") +
+    selectorHTML("Dificuldade", DIFF_NAMES, UI.settings.difficulty, "diff") +
+    selectorHTML("Fichas iniciais", STACK_OPTIONS.map(String), UI.settings.stackIdx, "stack") +
+    selectorHTML("Som", ["Ligado", "Desligado"], UI.settings.sound ? 0 : 1, "sound");
+}
+function showScreen(name) {
+  UI.screen = name;
+  document.getElementById("menuScreen").classList.toggle("active", name === "menu");
+  document.getElementById("gameScreen").classList.toggle("active", name === "game");
+}
+
+/* ---------------- Mesa ---------------- */
+function heroTurn() {
+  return UI.engine && !UI.engine.handOver && UI.engine.actor === 0 && !UI.overlay;
+}
+function allBotsOut() {
+  if (!UI.engine) return false;
+  for (var i = 1; i < UI.engine.players.length; i++)
+    if (UI.engine.players[i].stack > 0) return false;
+  return true;
+}
+function opponentHTML(idx, anchor) {
+  var e = UI.engine, p = e.players[idx];
+  var out = p.stack === 0 && !p.inHand;
+  var turn = e.actor === idx && !e.handOver;
+  var reveal = e.handOver && !p.folded && e.street === 4;
+  var cards = "";
+  if (p.inHand) {
+    cards = '<div class="mini-cards">' + p.hole.map(function (card) {
+      if (reveal) {
+        return cardFaceHTML(card, e.winningCardIds.indexOf(cardId(card)) >= 0 ? "win" : "");
+      }
+      return cardBackHTML(p.folded ? "dim" : "");
+    }).join("") + "</div>";
+  } else {
+    cards = '<div class="mini-cards"></div>';
+  }
+  var status, statusClass = "";
+  if (out) { status = "eliminado"; statusClass = "muted"; }
+  else if (p.allIn && p.active()) { status = "ALL-IN"; statusClass = "allin"; }
+  else if (e.handOver && !p.folded && e.showdownNames[idx]) {
+    status = e.showdownNames[idx]; statusClass = "gold";
+  } else status = p.lastAction || "";
+  var color = (out || p.folded) ? "#3A4763" : AVATAR_COLORS[(idx - 1) % AVATAR_COLORS.length];
+  var bet = "";
+  if (p.bet > 0 && p.inHand) {
+    var cls;
+    if (anchor[0] < 15) cls = "side-r";            // lugar esquerdo: ficha à direita
+    else if (anchor[0] > 85) cls = "side-l";       // lugar direito: ficha à esquerda
+    else if (Math.abs(anchor[0] - 50) < 10) cls = "below";
+    else cls = anchor[0] < 50 ? "below-in-l" : "below-in-r";
+    bet = '<div class="bet-chip ' + cls + '"><span class="dot"></span>' + p.bet + "</div>";
+  }
+  var left = "clamp(55px," + anchor[0] + "%,calc(100% - 55px))";
+  return '<div class="seat' + (turn ? " turn" : "") + (out ? " out" : "") + (p.folded ? " folded" : "") +
+    '" style="left:' + left + ";top:" + anchor[1] + '%">' + cards +
+    '<div class="avatar" style="background:radial-gradient(circle at 35% 30%,' + color + "cc," + color + ')">' +
+    esc(p.name.charAt(0)) + "</div>" +
+    (e.dealer === idx ? '<div class="dealer-chip" title="Dealer">D</div>' : "") +
+    '<div class="plate"><div class="l1">' + esc(p.name) + " · " + p.stack + "</div>" +
+    '<div class="l2 ' + statusClass + '">' + esc(status) + "</div></div>" + bet + "</div>";
+}
+function renderStage() {
+  var e = UI.engine; if (!e) return;
+  var bots = e.players.length - 1, anchors = seatAnchors(bots);
+  var boardHTML = "";
+  for (var i = 0; i < 5; i++) {
+    if (i < e.board.length) {
+      var card = e.board[i];
+      var win = e.handOver && e.winningCardIds.indexOf(cardId(card)) >= 0;
+      var flip = i >= UI.prevBoardCount && !e.handOver ? " flip-in" : "";
+      boardHTML += cardFaceHTML(card, (win ? "win" : "") + flip);
+      if (flip) {
+        boardHTML = boardHTML.replace('class="card', 'style="animation-delay:' +
+          ((i - UI.prevBoardCount) * 130) + 'ms" class="card');
+      }
+    } else {
+      boardHTML += '<div class="card-slot" aria-hidden="true"></div>';
+    }
+  }
+  var event = e.events.length ? e.events[e.events.length - 1] : "";
+  var html = '<div class="table"><div class="felt"><div class="watermark">♠</div></div>' +
+    '<div class="board-zone' + (bots >= 4 ? " low" : "") + '">' +
+    '<div class="pot-pill">Pote: ' + e.potTotal() + "</div>" +
+    '<div class="street-label">' + (e.handOver ? "Fim da mão" : e.streetName()) + "</div>" +
+    '<div class="board-cards">' + boardHTML + "</div>" +
+    '<div class="event-line">' + esc(event) + "</div></div>";
+  for (var idx = 1; idx < e.players.length; idx++) html += opponentHTML(idx, anchors[idx - 1]);
+  html += "</div>";
+  document.getElementById("stageWrap").innerHTML = html;
+  UI.prevBoardCount = e.board.length;
+  document.getElementById("topSub").textContent =
+    DIFF_NAMES[UI.settings.difficulty] + " · blinds 5/10 · mão " + e.handNumber;
+  document.getElementById("soundBtn").textContent = UI.settings.sound ? "🔊" : "🔇";
+}
+function renderHero() {
+  var e = UI.engine; if (!e) return;
+  var hero = e.players[0], turn = heroTurn();
+  var deal = e.handNumber !== UI.prevHandNumber;
+  var cards = "";
+  if (hero.inHand) {
+    cards = hero.hole.map(function (card) {
+      var win = e.handOver && e.winningCardIds.indexOf(cardId(card)) >= 0;
+      return cardFaceHTML(card, (win ? "win" : "") + (hero.folded ? " dim" : "") + (deal ? " deal-in" : ""));
+    }).join("");
+  }
+  var sub = "", subClass = "";
+  if (hero.allIn && hero.active()) { sub = "ALL-IN"; subClass = "allin"; }
+  else if (hero.folded) { sub = "Desististe"; subClass = "muted"; }
+  else if (hero.inHand && e.board.length >= 3) sub = evaluate(hero.hole.concat(e.board)).name;
+  else if (e.handOver && e.showdownNames[0]) sub = e.showdownNames[0];
+  document.getElementById("heroZone").innerHTML =
+    '<div class="hero-cards' + (turn ? " glow" : "") + '">' + cards +
+    (e.dealer === 0 && hero.inHand ? '<div class="hero-dealer" title="Dealer">D</div>' : "") +
+    (hero.bet > 0 && hero.inHand
+      ? '<div class="bet-chip hero-bet"><span class="dot"></span>' + hero.bet + "</div>" : "") +
+    "</div>" +
+    '<div class="hero-plate' + (turn ? " turn" : "") + '">' +
+    '<div class="l1">Tu · 🪙 ' + hero.stack + (hero.bet > 0 ? " · aposta " + hero.bet : "") + "</div>" +
+    '<div class="l2 ' + subClass + '">' + esc(sub) + "</div></div>";
+  UI.prevHandNumber = e.handNumber;
+}
+
+/* ---------------- Controlos ---------------- */
+function clampRaise() {
+  var e = UI.engine;
+  if (!e || !e.canRaise(0)) return;
+  var min = e.minRaiseTo(), max = e.maxRaiseTo(0);
+  if (!UI.raiseInit) {
+    UI.raiseTo = Math.min(max, Math.max(min, e.currentBet + Math.max(e.minRaise, Math.floor(e.potTotal() / 2))));
+    UI.raiseInit = true;
+  }
+  UI.raiseTo = Math.max(min, Math.min(max, UI.raiseTo));
+}
+function raisePillText() {
+  var e = UI.engine, min = e.minRaiseTo(), max = e.maxRaiseTo(0);
+  return UI.raiseTo >= max ? "ALL-IN · " + max
+    : "Subir para " + UI.raiseTo + "  ·  mín " + min + " · máx " + max;
+}
+function renderControls() {
+  var e = UI.engine, box = document.getElementById("controls");
+  if (!e) { box.innerHTML = ""; return; }
+  if (e.handOver) {
+    var lines = e.results.map(function (r) {
+      var who = r.winners.map(function (w, i) {
+        return w === 0 ? (i === 0 ? "Ganhaste" : "tu") : e.players[w].name + (i === 0 ? " ganhou" : "");
+      }).join(" e ");
+      var gold = r.winners.indexOf(0) >= 0;
+      return '<div' + (gold ? ' class="gold"' : "") + ">" + esc(who) + " " + r.amount +
+        (r.handName ? " com " + esc(r.handName) : "") + "</div>";
+    }).join("");
+    if (allBotsOut()) lines += '<div class="gold">🏆 Venceste a mesa!</div>';
+    var hero = e.players[0], mainAction, mainLabel;
+    if (allBotsOut()) { mainAction = "newGame"; mainLabel = "Nova mesa"; }
+    else if (hero.stack === 0) { mainAction = "rebuy"; mainLabel = "Recarregar " + STACK_OPTIONS[UI.settings.stackIdx]; }
+    else { mainAction = "nextHand"; mainLabel = "Próxima mão ▶"; }
+    box.innerHTML = '<div class="result-box">' + lines + "</div>" +
+      '<div class="hand-over-row">' +
+      '<button class="btn primary" data-action="' + mainAction + '">' + mainLabel + "</button>" +
+      '<button class="btn" data-action="menu">Menu</button></div>';
+    return;
+  }
+  if (!heroTurn()) {
+    var who = e.actor > 0 ? e.players[e.actor].name : "";
+    box.innerHTML = '<div class="waiting">' + (who ? "Vez de " + esc(who) + "…" : "") + "</div>";
+    return;
+  }
+  var toCall = e.toCall(0), pot = e.potTotal(), canRaise = e.canRaise(0);
+  clampRaise();
+  var min = canRaise ? e.minRaiseTo() : 0, max = canRaise ? e.maxRaiseTo(0) : 0;
+  var callLabel = toCall === 0 ? "Passar"
+    : toCall >= e.players[0].stack ? "All-in " + e.players[0].stack : "Igualar " + toCall;
+  var raiseLabel = canRaise ? (UI.raiseTo >= max ? "ALL-IN!" : "Subir " + UI.raiseTo) : "Subir";
+  var quick = ["Mín", "½ pote", "Pote", "ALL-IN"].map(function (label, i) {
+    var sel = canRaise && ((i === 0 && UI.raiseTo <= min) || (i === 3 && UI.raiseTo >= max));
+    return '<button data-action="quick" data-value="' + i + '" class="' +
+      (i === 3 ? "allin" : "") + (sel ? " sel" : "") + '"' + (canRaise ? "" : " disabled") +
+      ' aria-label="Subida rápida: ' + label + '">' + label + "</button>";
+  }).join("");
+  var fill = canRaise && max > min ? ((UI.raiseTo - min) / (max - min)) * 100 : 100;
+  box.innerHTML =
+    '<div class="info-row"><div class="info">' +
+    (toCall > 0 ? "Para igualar: " + toCall + " · Pote: " + pot : "Pote: " + pot) + "</div>" +
+    '<button class="btn small" data-action="suggest">💡 Sugestão</button></div>' +
+    '<div class="quick-row">' + quick + "</div>" +
+    '<div class="raise-pill' + (canRaise ? "" : " off") + '" id="raisePill">' +
+    (canRaise ? raisePillText() : "Sem subida possível") + "</div>" +
+    '<div class="slider-row"><input type="range" id="raiseSlider" aria-label="Valor da subida" min="' +
+    min + '" max="' + max + '" step="1" value="' + (canRaise ? UI.raiseTo : 0) + '"' +
+    (canRaise ? "" : " disabled") + ' style="--fill:' + fill + '%"></div>' +
+    '<div class="action-row">' +
+    '<button class="btn fold" data-action="fold">Desistir</button>' +
+    '<button class="btn call" data-action="call">' + callLabel + "</button>" +
+    '<button class="btn raise" id="raiseBtn" data-action="raise"' + (canRaise ? "" : " disabled") + ">" +
+    raiseLabel + "</button></div>";
+}
+function renderGame() { renderStage(); renderHero(); renderControls(); }
+
+/* ---------------- Overlays: regras / estatísticas / pausa / sugestão ---------------- */
+var RULES_HTML =
+  "<h2>Regras — Texas Hold'em</h2><div class=\"body\">" +
+  "<p>• Cada jogador recebe 2 cartas. Saem 5 cartas comuns: flop (3), turn (1) e river (1).</p>" +
+  "<p>• Ganha a melhor mão de 5 cartas entre as tuas 2 e as 5 da mesa.</p>" +
+  "<p>• Blinds 5/10: os dois jogadores à esquerda do dealer (D) apostam antes das cartas. O dealer roda em cada mão.</p>" +
+  "<p>• Em cada ronda podes desistir, passar (sem aposta), igualar ou subir. Subida mínima: o tamanho da última subida.</p>" +
+  "<p>• All-in: apostas todas as fichas. Criam-se potes laterais (side pots) para quem apostou mais.</p>" +
+  "<p>• No showdown, quem não desistiu mostra as cartas. Empates dividem o pote.</p>" +
+  "<p>• Bots eliminados saem da mesa. Se ficares sem fichas, podes recarregar.</p>" +
+  "<p>• Fichas virtuais, sem dinheiro real.</p>" +
+  "<p><strong>Mãos, da mais forte para a mais fraca:</strong></p><ol>" +
+  "<li>Royal flush — A K Q J 10 do mesmo naipe</li>" +
+  "<li>Sequência de cor — 5 seguidas do mesmo naipe</li>" +
+  "<li>Quadra — 4 cartas iguais</li>" +
+  "<li>Full house — trio + par</li>" +
+  "<li>Cor — 5 do mesmo naipe</li>" +
+  "<li>Sequência — 5 seguidas (A-2-3-4-5 conta)</li>" +
+  "<li>Trio — 3 cartas iguais</li><li>Dois pares</li><li>Par</li><li>Carta alta</li></ol>" +
+  "<p>Dica: usa o botão Sugestão na tua vez — mostra a equity estimada da tua mão.</p></div>";
+function statsHTML() {
+  var s = UI.stats;
+  var pct = s.hands > 0 ? " (" + Math.round(s.won * 100 / s.hands) + "%)" : "";
+  function row(k, v) { return '<div class="stat-row"><span>' + k + "</span><span>" + v + "</span></div>"; }
+  return "<h2>Estatísticas</h2>" +
+    row("Mãos jogadas", s.hands) + row("Mãos ganhas", s.won + pct) +
+    row("Maior pote ganho", s.biggest) + row("Fichas ganhas (total)", s.chipsWon) +
+    row("Recargas", s.rebuys);
+}
+function openOverlay(name) {
+  UI.overlayReturn = (name === "rules" || name === "stats") && UI.overlay === "pause" ? "pause" : null;
+  UI.overlay = name;
+  clearBotTimer();
+  var panel = document.getElementById("overlayPanel"), html = "";
+  if (name === "rules") {
+    html = RULES_HTML + '<div class="stack"><button class="btn primary" data-action="closeOverlay">Fechar</button></div>';
+  } else if (name === "stats") {
+    html = statsHTML() + '<div class="stack">' +
+      '<button class="btn" data-action="resetStats">Apagar estatísticas</button>' +
+      '<button class="btn primary" data-action="closeOverlay">Fechar</button></div>';
+  } else if (name === "pause") {
+    html = "<h2>Pausa</h2><div class=\"stack\">" +
+      '<button class="btn primary" data-action="resume">Continuar</button>' +
+      '<button class="btn" data-action="rules">Regras</button>' +
+      '<button class="btn" data-action="stats">Estatísticas</button>' +
+      '<button class="btn" data-action="soundToggle">' + (UI.settings.sound ? "Som: ligado" : "Som: desligado") + "</button>" +
+      '<button class="btn" data-action="newGame">Nova mesa</button>' +
+      '<button class="btn" data-action="menu">Menu principal</button></div>';
+  } else if (name === "suggestion") {
+    var s = UI.suggestion;
+    html = '<h2 class="gold">💡 ' + esc(s ? s.title : "Sugestão") + "</h2>" +
+      '<p class="suggestion-body">' + esc(s ? s.body : "") + "</p>" +
+      '<div class="stack"><button class="btn primary" data-action="closeOverlay">Entendido</button></div>';
+  }
+  panel.innerHTML = html;
+  document.getElementById("overlay").classList.add("open");
+  if (UI.screen === "game") renderControls();
+}
+function closeOverlay() {
+  var back = UI.overlayReturn;
+  UI.overlay = null; UI.overlayReturn = null;
+  document.getElementById("overlay").classList.remove("open");
+  if (back) { openOverlay(back); return; }
+  if (UI.screen === "game") { renderGame(); scheduleBots(); }
+}
+
+/* ---------------- Fluxo do jogo ---------------- */
+function clearBotTimer() {
+  if (UI.botTimer !== null) { clearTimeout(UI.botTimer); UI.botTimer = null; }
+}
+function newGame() {
+  clearBotTimer();
+  UI.overlay = null; UI.overlayReturn = null;
+  document.getElementById("overlay").classList.remove("open");
+  var names = ["Tu"], bots = [false], i;
+  for (i = 0; i < UI.settings.bots; i++) { names.push(BOT_NAMES[i]); bots.push(true); }
+  UI.engine = new PokerEngine(names, bots, STACK_OPTIONS[UI.settings.stackIdx], 5, 10, Math.random);
+  for (i = 0; i < UI.settings.bots; i++) {
+    UI.engine.players[i + 1].looseness = BOT_PROFILES[i][0];
+    UI.engine.players[i + 1].aggression = BOT_PROFILES[i][1];
+  }
+  UI.gameId++; UI.countedHand = -1; UI.prevBoardCount = 0; UI.prevHandNumber = -1;
+  showScreen("game");
+  startHand();
+}
+function startHand() {
+  clearBotTimer();
+  UI.engine.startHand();
+  UI.raiseInit = false; UI.prevBoardCount = 0;
+  soundDeal();
+  renderGame();
+  scheduleBots();
+}
+function scheduleBots() {
+  clearBotTimer();
+  if (!UI.engine || UI.overlay) return;
+  if (UI.engine.handOver) { onHandOver(); renderGame(); return; }
+  if (UI.engine.actor > 0) {
+    UI.botTimer = setTimeout(doBotStep, UI.botDelayBase + Math.random() * UI.botDelaySpan);
+  } else {
+    UI.raiseInit = false;
+  }
+  renderGame();
+}
+function doBotStep() {
+  UI.botTimer = null;
+  if (!UI.engine || UI.engine.handOver || UI.engine.actor <= 0 || UI.overlay) return;
+  var idx = UI.engine.actor;
+  var d = botDecide(UI.engine, idx, UI.settings.difficulty, Math.random);
+  UI.engine.act(d.action, d.raiseTo);
+  playActionSound(d.action);
+  scheduleBots();
+}
+function heroAct(action, amount) {
+  if (!heroTurn()) return;
+  UI.engine.act(action, amount || 0);
+  playActionSound(action);
+  scheduleBots();
+}
+function onHandOver() {
+  var e = UI.engine;
+  if (!e || UI.countedHand === e.handNumber) return;
+  UI.countedHand = e.handNumber;
+  if (!e.players[0].inHand) return;
+  UI.stats.hands++;
+  var won = 0;
+  e.results.forEach(function (r) {
+    if (r.winners.indexOf(0) >= 0) won += Math.floor(r.amount / r.winners.length);
+  });
+  if (won > 0) {
+    UI.stats.won++; UI.stats.chipsWon += won;
+    if (won > UI.stats.biggest) UI.stats.biggest = won;
+    soundWin();
+  }
+  saveStats();
+}
+function showSuggestion() {
+  if (!heroTurn()) return;
+  UI.suggestion = suggest(UI.engine, 0, Math.random);
+  openOverlay("suggestion");
+}
+
+/* ---------------- Ações da UI ---------------- */
+function onAction(action, dataset) {
+  var e = UI.engine;
+  switch (action) {
+    case "sel": {
+      var v = parseInt(dataset.value, 10);
+      if (dataset.sel === "bots") UI.settings.bots = v + 1;
+      else if (dataset.sel === "diff") UI.settings.difficulty = v;
+      else if (dataset.sel === "stack") UI.settings.stackIdx = v;
+      else if (dataset.sel === "sound") UI.settings.sound = v === 0;
+      saveSettings(); renderMenu();
+      if (UI.settings.sound) soundChip();
+      break;
+    }
+    case "play": ensureAudio(); newGame(); break;
+    case "rules": openOverlay("rules"); break;
+    case "stats": openOverlay("stats"); break;
+    case "pause": openOverlay("pause"); break;
+    case "resume": closeOverlay(); break;
+    case "closeOverlay": closeOverlay(); break;
+    case "soundToggle":
+      UI.settings.sound = !UI.settings.sound; saveSettings();
+      if (UI.overlay === "pause") openOverlay("pause");
+      if (UI.screen === "game") renderStage();
+      if (UI.settings.sound) soundChip();
+      break;
+    case "resetStats":
+      UI.stats = { hands: 0, won: 0, biggest: 0, chipsWon: 0, rebuys: 0 };
+      saveStats(); openOverlay("stats");
+      break;
+    case "menu":
+      clearBotTimer(); UI.overlay = null;
+      document.getElementById("overlay").classList.remove("open");
+      renderMenu(); showScreen("menu");
+      break;
+    case "newGame": newGame(); break;
+    case "nextHand": startHand(); break;
+    case "rebuy":
+      e.addChips(0, STACK_OPTIONS[UI.settings.stackIdx]);
+      UI.stats.rebuys++; saveStats(); startHand();
+      break;
+    case "suggest": showSuggestion(); break;
+    case "quick": {
+      if (!heroTurn() || !e.canRaise(0)) break;
+      var q = parseInt(dataset.value, 10);
+      var min = e.minRaiseTo(), max = e.maxRaiseTo(0);
+      var pot = e.potTotal(), toCall = e.toCall(0);
+      if (q === 0) UI.raiseTo = min;
+      else if (q === 1) UI.raiseTo = e.currentBet + Math.max(e.minRaise, Math.floor((pot + toCall) / 2));
+      else if (q === 2) UI.raiseTo = e.currentBet + (pot + toCall);
+      else UI.raiseTo = max;
+      UI.raiseTo = Math.max(min, Math.min(max, UI.raiseTo));
+      UI.raiseInit = true;
+      soundChip(); renderControls();
+      break;
+    }
+    case "fold": heroAct(Action.FOLD, 0); break;
+    case "call":
+      heroAct(e && e.toCall(0) === 0 ? Action.CHECK : Action.CALL, 0);
+      break;
+    case "raise":
+      if (!e) break;
+      if (UI.raiseTo >= e.maxRaiseTo(0)) heroAct(Action.ALL_IN, 0);
+      else heroAct(Action.RAISE_TO, UI.raiseTo);
+      break;
+  }
+}
+function onSliderInput(input) {
+  var e = UI.engine;
+  if (!e || !heroTurn() || !e.canRaise(0)) return;
+  var min = e.minRaiseTo(), max = e.maxRaiseTo(0);
+  var value = parseInt(input.value, 10);
+  var unit = Math.max(1, e.smallBlind);
+  value = Math.max(min, Math.min(max, Math.round(value / unit) * unit));
+  if (parseInt(input.value, 10) >= max - unit) value = max;
+  if (parseInt(input.value, 10) <= min + unit) value = Math.max(min, Math.min(max, value));
+  UI.raiseTo = value; UI.raiseInit = true;
+  input.value = value;
+  input.style.setProperty("--fill", (max > min ? ((value - min) / (max - min)) * 100 : 100) + "%");
+  var pill = document.getElementById("raisePill");
+  if (pill) pill.textContent = raisePillText();
+  var btn = document.getElementById("raiseBtn");
+  if (btn) btn.textContent = value >= max ? "ALL-IN!" : "Subir " + value;
+}
+function initUI() {
+  loadPersisted();
+  renderMenu();
+  document.addEventListener("click", function (ev) {
+    var target = ev.target;
+    var btn = target && target.closest ? target.closest("[data-action]") : null;
+    if (btn && !btn.disabled) onAction(btn.dataset.action, btn.dataset);
+  });
+  document.addEventListener("input", function (ev) {
+    if (ev.target && ev.target.id === "raiseSlider") onSliderInput(ev.target);
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && UI.overlay) closeOverlay();
+  });
+  window.addEventListener("resize", function () {
+    if (UI.screen === "game" && UI.engine) renderGame();
+  });
+}
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initUI);
+  else initUI();
+  window.PokerDaCasa = { UI: UI, PokerEngine: PokerEngine, botDecide: botDecide, suggest: suggest };
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    Action: Action, CAT: CAT, CAT_NAMES: CAT_NAMES, Difficulty: Difficulty,
+    makeCard: makeCard, cardId: cardId, cardFromId: cardFromId, cardStr: cardStr,
+    rankLabel: rankLabel, rankName: rankName, mulberry32: mulberry32,
+    eval5: eval5, evaluate: evaluate, score7: score7, categoryOf: categoryOf,
+    equity: equity, chenStrength: chenStrength, holeDescription: holeDescription,
+    shuffledDeck: shuffledDeck, PokerEngine: PokerEngine,
+    botDecide: botDecide, suggest: suggest, countOuts: countOuts,
+    pipPositions: pipPositions, seatAnchors: seatAnchors
+  };
+}
+</script>
+</body>
+</html>
